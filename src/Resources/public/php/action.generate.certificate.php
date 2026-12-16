@@ -11,16 +11,7 @@
 	$db_info = unserialize($serializedData);
     
     // Connect to database using our privately hidden information
-    $dbHost = $db_info[3] ?? 'localhost';
-    try {
-        $dbh = new mysqli($dbHost, $db_info[0], $db_info[1], $db_info[2]);
-    } catch (\mysqli_sql_exception $e) {
-        if ($dbHost === 'localhost') {
-            $dbh = new mysqli('127.0.0.1', $db_info[0], $db_info[1], $db_info[2]);
-        } else {
-            throw $e;
-        }
-    }
+    $dbh = new mysqli("localhost", $db_info[0], $db_info[1], $db_info[2]);
     if ($dbh->connect_error) {
         die("Connection failed: " . $dbh->connect_error);
     }
