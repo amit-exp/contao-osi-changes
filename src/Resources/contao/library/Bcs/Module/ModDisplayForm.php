@@ -10,6 +10,7 @@ use Contao\BackendTemplate;
 use Contao\FormModel;
 use Contao\Input;
 use Contao\MemberGroupModel;
+use Contao\StringUtil;
 use Contao\System;
 use Contao\FrontendUser;
 
@@ -50,7 +51,7 @@ class ModDisplayForm extends \Contao\Module
     {
         // Get the signed in Member and their assigned groups
         $member = FrontendUser::getInstance();
-        $members_groups = $member->groups;
+        $members_groups = StringUtil::deserialize($member->groups, true);
 
         $test_id = Input::get('test');
         
@@ -59,7 +60,10 @@ class ModDisplayForm extends \Contao\Module
         foreach($members_groups as $group) {
          
             $member_group = MemberGroupModel::findBy('id', $group);
-            $assignments = unserialize($member_group->test_assignment);
+            if (!$member_group) {
+                continue;
+            }
+            $assignments = StringUtil::deserialize($member_group->test_assignment, true);
             foreach($assignments as $assignment) {
                 if($assignment == $test_id)
                     $in_group = true;

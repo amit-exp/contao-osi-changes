@@ -60,6 +60,9 @@ class ModMyCertificates extends \Contao\Module
     
                 
                 $test = FormModel::findBy(['id = ?'], [$result->test]);
+                if (!$test) {
+                    continue;
+                }
     
                 
                 $certificates[$result->test]['title'] = $test->title;

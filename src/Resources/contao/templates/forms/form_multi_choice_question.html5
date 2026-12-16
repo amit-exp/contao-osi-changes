@@ -35,8 +35,9 @@
             $img = \Contao\FilesModel::findOneBy('path', $img_url);
             if($img) {
               $image_question = true;
-              $meta = unserialize($img->meta);
-              $option['label'] ="<img class='image_question' src='".$img->path."' alt='".$meta['en']['alt']."'>";
+              $meta = \Contao\StringUtil::deserialize($img->meta, true);
+              $alt = \Contao\StringUtil::specialchars($meta['en']['alt'] ?? '');
+              $option['label'] ="<img class='image_question' src='".$img->path."' alt='".$alt."'>";
             }
           }
         

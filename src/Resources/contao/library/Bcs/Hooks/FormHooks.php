@@ -56,25 +56,27 @@ class FormHooks
                     ['multiple_choice_question', 'multiple_choice_question_multiple_answers', $test->id, 1]
                 );
                 
+                if ($questions) {
                 foreach($questions as $question) {
                     
                     if($question->type == 'multiple_choice_question_multiple_answers') {
                         if($question->name == $question_id) {
                             
                             $question_passed = true;
-                            
-                            $options =  unserialize($question->options);
+                            $our_answers[$question->name]['answer'] = '';
+
+                            $options = StringUtil::deserialize($question->options, true);
                             $first_label = true;
                             foreach($options as $option) {
 
-                                $answered = in_array($option['value'], $answer);
+                                $answered = in_array($option['value'], (array) $answer);
 
                                 // If the option is a correct answer and the user checked it
-                                if($option['correct'] && !$answered) {
+                                if(!empty($option['correct']) && !$answered) {
                                     $question_passed = false;
                                 }
                                 // If the option isnt a correct answer and the user checked it
-                                if(!$option['correct'] && $answered) {
+                                if(empty($option['correct']) && $answered) {
                                     $question_passed = false;
                                 }
                                 
@@ -94,11 +96,11 @@ class FormHooks
 
                     } else {
                         if($question->name == $question_id) {
-                            $options =  unserialize($question->options);
+                            $options = StringUtil::deserialize($question->options, true);
                             foreach($options as $option) {
                                 
                                 if($option['value'] == $answer) {
-                                    if($option['correct'] == 1) {
+                                    if(!empty($option['correct']) && $option['correct'] == 1) {
                                         $total_correct_answers++;
                                         
                                         $correct_answers[] = $option['value'];
@@ -118,6 +120,7 @@ class FormHooks
                         
                     }
                     
+                }
                 }
                 
             }
@@ -145,7 +148,7 @@ class FormHooks
 
             $test_result->answers = json_encode($our_answers);
             $test_result->result_total_correct = $total_correct_answers;
-            $test_result->result_percentage = round(($total_correct_answers / $total_questions) * 100, 2);
+            $test_result->result_percentage = ($total_questions > 0) ? round(($total_correct_answers / $total_questions) * 100, 2) : 0;
             
             // Scoring
             if($test->scoringType == 'percentage_correct') {
@@ -256,7 +259,7 @@ class FormHooks
             $answers['member_name'] = $member->firstname . " " . $member->lastname;
             $answers['test_result_id'] = $test_result->id;
             $answers['test'] = $test->title;
-            $answers['submission_date'] = date('m/d/Y g:i a', $test_result->submission_date);
+            $answers['submission_date'] = date('m/d/Y g:i a', (int) $test_result->submission_date);
             $answers['result_total_correct'] = $test_result->result_total_correct;
             $answers['result_percentage'] = $test_result->result_percentage;
             $answers['result_passed'] = $test_result->result_passed;
@@ -274,7 +277,7 @@ class FormHooks
 
         $options = new Options();
         $options->set("defaultFont", "Times-Roman");
-        $options->set("isRemoteEnabled", "true");
+        $options->set("isRemoteEnabled", true);
         $options->setChroot('/');
     	$dompdf = new Dompdf($options);
     	$context = stream_context_create([ 
@@ -303,12 +306,12 @@ class FormHooks
             $test_result['submission_date'] = $tr->submission_date;
         }
         
-        $form = FormModel::findById($test_result['test']);
+        $form = FormModel::findById((int) ($test_result['test'] ?? 0));
         if($form) {
             $test['title'] = $form->title;
         }
         
-        $mm = MemberModel::findOneBy('id', $test_result['member']);
+        $mm = MemberModel::findOneBy('id', (int) ($test_result['member'] ?? 0));
         if($mm) {
             $member['name'] = $mm->firstname . " " . $mm->lastname;
         }
@@ -336,7 +339,7 @@ class FormHooks
     		    case 'member':
     		        switch($explodedTag[1]) {
     		            case 'name':
-    		                $html = str_replace($tag, $member['name'], $html);
+    		                $html = str_replace($tag, (string) ($member['name'] ?? ''), $html);
     		                break;
     		        }
     		    break;
@@ -344,7 +347,7 @@ class FormHooks
     		    case 'test':
     		        switch($explodedTag[1]) {
     		            case 'title':
-    		                $html = str_replace($tag, $test['title'], $html);
+    		                $html = str_replace($tag, (string) ($test['title'] ?? ''), $html);
     		                break;
     		        }
     		    break;
@@ -352,10 +355,10 @@ class FormHooks
     		    case 'result':
     		        switch($explodedTag[1]) {
     		            case 'id':
-    		                $html = str_replace($tag, $test_result_id, $html);
+    		                $html = str_replace($tag, (string) $test_result_id, $html);
     		                break;
     		            case 'submission_date':
-    		                $html = str_replace($tag, date('F j, Y', $test_result['submission_date']), $html);
+    		                $html = str_replace($tag, !empty($test_result['submission_date']) ? date('F j, Y', (int) $test_result['submission_date']) : '', $html);
     		                break;
     		        }
     		    break;
@@ -363,7 +366,7 @@ class FormHooks
     		    case 'server':
     		        switch($explodedTag[1]) {
     		            case 'root':
-    		                $html = str_replace($tag, $_SERVER["DOCUMENT_ROOT"], $html);
+    		                $html = str_replace($tag, (string) ($_SERVER["DOCUMENT_ROOT"] ?? ''), $html);
     		                break;
     		        }
     		    break;
@@ -393,7 +396,7 @@ class FormHooks
         $filename = "document.pdf";
         
         // Create a unique boundary
-        $boundary = md5(time());
+        $boundary = md5((string) time());
         
         // Headers
         $headers = "From: $from\r\n";
@@ -408,8 +411,8 @@ class FormHooks
         
         // Wrap content in HTML tags for better rendering
         $body .= "<html><body>";
-        $body .= "<p>Hello " . htmlspecialchars($member['name']) . ",</p>";
-        $body .= "<p>Thank you for taking the following training: " . htmlspecialchars($test['title']) . ".</p>";
+        $body .= "<p>Hello " . htmlspecialchars((string) ($member['name'] ?? '')) . ",</p>";
+        $body .= "<p>Thank you for taking the following training: " . htmlspecialchars((string) ($test['title'] ?? '')) . ".</p>";
         
         if($passed == 'yes') {
             $body .= "<p>You scored <strong>".$percentage."%</strong> and have passed.</p>";

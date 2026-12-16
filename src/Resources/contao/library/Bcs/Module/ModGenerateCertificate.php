@@ -52,22 +52,27 @@ class ModGenerateCertificates extends \Contao\Module
         $results = TestResult::findBy(['member = ?', 'result_passed = ?'], [$member->id, 'yes']);
         
         $certificates = [];
-        foreach($results as $result) {
-            
-            $test = FormModel::findBy(['id = ?'], [$result->test]);
-            $certificates[$result->test]['title'] = $test->title;
-            
-            if($test->custom_image != null) {
-                $uuid = StringUtil::binToUuid($test->custom_image);
-                $objFile = FilesModel::findByUuid($uuid);
-                if ($objFile) {
-    				$certificates[$result->test]['custom_image'] = $objFile->path;
-    				
+        if ($results) {
+            foreach($results as $result) {
+                
+                $test = FormModel::findBy(['id = ?'], [$result->test]);
+                if (!$test) {
+                    continue;
                 }
-            }
-            $certificates[$result->test]['id'] = $result->id;
-            
+                $certificates[$result->test]['title'] = $test->title;
+                
+                if($test->custom_image != null) {
+                    $uuid = StringUtil::binToUuid($test->custom_image);
+                    $objFile = FilesModel::findByUuid($uuid);
+                    if ($objFile) {
+        				$certificates[$result->test]['custom_image'] = $objFile->path;
+        				
+                    }
+                }
+                $certificates[$result->test]['id'] = $result->id;
+                
 
+            }
         }
         
         $this->Template->my_certificates = $certificates;

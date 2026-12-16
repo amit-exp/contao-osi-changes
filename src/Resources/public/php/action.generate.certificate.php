@@ -11,7 +11,16 @@
 	$db_info = unserialize($serializedData);
     
     // Connect to database using our privately hidden information
-    $dbh = new mysqli("localhost", $db_info[0], $db_info[1], $db_info[2]);
+    $dbHost = $db_info[3] ?? 'localhost';
+    try {
+        $dbh = new mysqli($dbHost, $db_info[0], $db_info[1], $db_info[2]);
+    } catch (\mysqli_sql_exception $e) {
+        if ($dbHost === 'localhost') {
+            $dbh = new mysqli('127.0.0.1', $db_info[0], $db_info[1], $db_info[2]);
+        } else {
+            throw $e;
+        }
+    }
     if ($dbh->connect_error) {
         die("Connection failed: " . $dbh->connect_error);
     }
@@ -23,7 +32,7 @@
     $options = new Options();
     //$options->set("defaultFont", "Helvetica");
     $options->set("defaultFont", "Times-Roman");
-    $options->set("isRemoteEnabled", "true");
+    $options->set("isRemoteEnabled", true);
     $options->setChroot('/');
 	$dompdf = new Dompdf($options);
 	$context = stream_context_create([ 
@@ -39,7 +48,7 @@
 	/* MANUALLY PASSED IN STUFFS */
 	/*****************************/
 
-	$test_result_id = $_POST['result_id'];
+	$test_result_id = (int) ($_POST['result_id'] ?? 0);
     
     /*****************************/
 	/* DATABASE STUFFS */
@@ -62,7 +71,7 @@
     }
     
     // Get our Test database info and store in $test
-    $test_query =  "SELECT * FROM tl_form WHERE id='".$test_result['test']."'";
+    $test_query =  "SELECT * FROM tl_form WHERE id='".(int) ($test_result['test'] ?? 0)."'";
     $test_db = $dbh->query($test_query);
     if($test_db) {
         while($result = $test_db->fetch_assoc()) {
@@ -71,7 +80,7 @@
     }
     
     // Get our Member database info and store in $member
-    $member_query =  "SELECT * FROM tl_member WHERE id='".$test_result['member']."'";
+    $member_query =  "SELECT * FROM tl_member WHERE id='".(int) ($test_result['member'] ?? 0)."'";
     $member_db = $dbh->query($member_query);
     if($member_db) {
         while($result = $member_db->fetch_assoc()) {
@@ -102,7 +111,7 @@
 		    case 'member':
 		        switch($explodedTag[1]) {
 		            case 'name':
-		                $html = str_replace($tag, $member['name'], $html);
+		                $html = str_replace($tag, (string) ($member['name'] ?? ''), $html);
 		                break;
 		        }
 		    break;
@@ -110,7 +119,7 @@
 		    case 'test':
 		        switch($explodedTag[1]) {
 		            case 'title':
-		                $html = str_replace($tag, $test['title'], $html);
+		                $html = str_replace($tag, (string) ($test['title'] ?? ''), $html);
 		                break;
 		        }
 		    break;
@@ -118,10 +127,10 @@
 		    case 'result':
 		        switch($explodedTag[1]) {
 		            case 'id':
-		                $html = str_replace($tag, $test_result_id, $html);
+		                $html = str_replace($tag, (string) $test_result_id, $html);
 		                break;
 		            case 'submission_date':
-		                $html = str_replace($tag, date('F j, Y', $test_result['submission_date']), $html);
+		                $html = str_replace($tag, !empty($test_result['submission_date']) ? date('F j, Y', (int) $test_result['submission_date']) : '', $html);
 		                break;
 		        }
 		    break;
@@ -129,7 +138,7 @@
 		    case 'server':
 		        switch($explodedTag[1]) {
 		            case 'root':
-		                $html = str_replace($tag, $_SERVER["DOCUMENT_ROOT"], $html);
+		                $html = str_replace($tag, (string) ($_SERVER["DOCUMENT_ROOT"] ?? ''), $html);
 		                break;
 		        }
 		    break;

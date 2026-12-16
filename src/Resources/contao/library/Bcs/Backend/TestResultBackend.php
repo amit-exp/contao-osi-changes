@@ -89,7 +89,7 @@ class TestResultBackend extends Backend
         // Clear out our current label
         $label = '';
         
-        $label .= date('m/d/Y', $row['submission_date']) . " - ";
+        $label .= date('m/d/Y', (int) ($row['submission_date'] ?? 0)) . " - ";
         
         if($row['result_passed'] == 'no')
             $label .= "<span style='color: red; font-weight: 600;'>Failed</span> - ";
@@ -100,23 +100,25 @@ class TestResultBackend extends Backend
             $label .= "(" . $row['result_percentage'] . "%) - ";
         
         $test = FormModel::findBy('id', $row['test']);
-        if($test->title)
+        if($test && $test->title)
             $label .= $test->title . " - ";
         
         $member = MemberModel::findBy('id', $row['member']);
-        if($member->firstname)
-            $label .= $member->firstname;
-        if($member->lastname)    
-            $label .= " " . $member->lastname;
+        if($member) {
+            if($member->firstname)
+                $label .= $member->firstname;
+            if($member->lastname)
+                $label .= " " . $member->lastname;
+        }
         
         return $label;
     }
     
 	public function toggleIcon($row, $href, $label, $title, $icon, $attributes)
 	{
-		if (strlen(Input::get('tid')))
+		if (!empty(Input::get('tid')))
 		{
-			$this->toggleVisibility(Input::get('tid'), (Input::get('state') == 1), (@func_get_arg(12) ?: null));
+			$this->toggleVisibility(Input::get('tid'), (Input::get('state') == 1), (func_num_args() > 12 ? func_get_arg(12) : null));
 			$this->redirect($this->getReferer());
 		}
 
@@ -131,17 +133,18 @@ class TestResultBackend extends Backend
 	}	
 	
 
-	public function toggleVisibility($intId, $blnVisible, DataContainer $dc=null)
+	public function toggleVisibility($intId, $blnVisible, ?DataContainer $dc = null)
 	{
 		// Trigger the save_callback
-		if (is_array($GLOBALS['TL_DCA']['tl_test_result']['fields']['published']['save_callback']))
+		$saveCallbacks = $GLOBALS['TL_DCA']['tl_test_result']['fields']['published']['save_callback'] ?? null;
+		if (is_array($saveCallbacks))
 		{
-			foreach ($GLOBALS['TL_DCA']['tl_test_result']['fields']['published']['save_callback'] as $callback)
+			foreach ($saveCallbacks as $callback)
 			{
 				if (is_array($callback))
 				{
 					$this->import($callback[0]);
-					$blnVisible = $this->$callback[0]->$callback[1]($blnVisible, ($dc ?: $this));
+					$blnVisible = $this->{$callback[0]}->{$callback[1]}($blnVisible, ($dc ?: $this));
 				}
 				elseif (is_callable($callback))
 				{
@@ -180,10 +183,14 @@ class TestResultBackend extends Backend
 				$filterParts = [];
 
 				foreach ($filters as $field => $value) {
-				    if($field == 'member_groups') {
-				        $filterParts[] = $field . " LIKE '%\"" . addslashes($value) . "\"%'";
-				    } else if ($field!="limit" && ($value !== '' && $value !== null)) {
-						$filterParts[] = $field . " = '" . addslashes($value) . "'";
+				    $safeField = preg_replace('/[^a-zA-Z0-9_]/', '', (string) $field);
+				    if ($safeField === '') {
+				        continue;
+				    }
+				    if($safeField == 'member_groups') {
+				        $filterParts[] = $safeField . " LIKE '%\"" . addslashes((string) $value) . "\"%'";
+				    } else if ($safeField != "limit" && ($value !== '' && $value !== null)) {
+						$filterParts[] = $safeField . " = '" . addslashes((string) $value) . "'";
 					}
 				}
                 
@@ -199,8 +206,11 @@ class TestResultBackend extends Backend
 			if (!empty($search)) {
 				$searchParts = [];
 
-				if(isset($search['value']) && $search['value'] !== '' && $search['value'] !== null){
-					$searchParts[] = "tr.".$search['field'] . " LIKE '%" . addslashes($search['value']) . "%'";
+				if(isset($search['value']) && $search['value'] !== '' && $search['value'] !== null && !empty($search['field'])){
+					$safeSearchField = preg_replace('/[^a-zA-Z0-9_]/', '', (string) $search['field']);
+					if ($safeSearchField !== '') {
+						$searchParts[] = "tr." . $safeSearchField . " LIKE '%" . addslashes((string) $search['value']) . "%'";
+					}
 				}
 
 				if (!empty($searchParts)) {
@@ -248,15 +258,15 @@ class TestResultBackend extends Backend
 		foreach ($testResults as $row) {
             
             $durationStr = "";
-            $durationSeconds = (int)$row['duration_seconds'];
-            if ($durationSeconds > 0 && $row['start_date'] > 0) {
+            $durationSeconds = (int) ($row['duration_seconds'] ?? 0);
+            if ($durationSeconds > 0 && (int) ($row['start_date'] ?? 0) > 0) {
                 $minutes = floor($durationSeconds / 60);
                 $seconds = $durationSeconds % 60;
                 $durationStr = ($minutes > 0 ? $minutes . "m " : "") . $seconds . "s";
             }
 
-            $startStr = ($row['start_date'] > 0) ? date('m/d/Y H:i:s', (int)$row['start_date']) : "";
-            $finishStr = ($row['submission_date'] > 0) ? date('m/d/Y H:i:s', (int)$row['submission_date']) : "";
+            $startStr = ((int) ($row['start_date'] ?? 0) > 0) ? date('m/d/Y H:i:s', (int) $row['start_date']) : "";
+            $finishStr = ((int) ($row['submission_date'] ?? 0) > 0) ? date('m/d/Y H:i:s', (int) $row['submission_date']) : "";
             
             $passed = ($row['result_passed'] == 'yes') ? 1 : 0;
             $failed = ($row['result_passed'] == 'no') ? 1 : 0;
@@ -296,7 +306,7 @@ class TestResultBackend extends Backend
 	}
 
 
-    public function applyCustomFilter(DataContainer $dc = null)
+    public function applyCustomFilter(?DataContainer $dc = null)
 	{
 	    if (Input::post('FORM_SUBMIT') == 'tl_filters')
 		{

@@ -98,7 +98,7 @@ class MemberBackend extends Backend
             
             fprintf($handle, chr(0xEF).chr(0xBB).chr(0xBF));
 
-            fputcsv($handle, ['ID', 'Firstname', 'Lastname', 'Username', 'Email', 'Company', 'Groups', 'Date Added']);
+            fputcsv($handle, ['ID', 'Firstname', 'Lastname', 'Username', 'Email', 'Company', 'Groups', 'Date Added'], ',', '"', '\\');
             
             try {
                 if ($models !== null) {
@@ -123,11 +123,11 @@ class MemberBackend extends Backend
                             $models->company,
                             implode(', ', $groupNames),
                             date('Y-m-d H:i', (int)$models->dateAdded) // Cast to int to be safe
-                        ]);
+                        ], ',', '"', '\\');
                     }
                 }
             } catch (\Exception $e) {
-                fputcsv($handle, ['ERROR: ' . $e->getMessage()]);
+                fputcsv($handle, ['ERROR: ' . $e->getMessage()], ',', '"', '\\');
             }
             
             fclose($handle);

@@ -56,22 +56,24 @@ class ModTestHistory extends \Contao\Module
         
         $results_data = [];
         $result_counter = 0;
-        foreach($results as $result) {
-            $results_data[$result_counter]['id'] = $result->id;
-            $results_data[$result_counter]['test'] = $result->test;
-            
-            $test = FormModel::findOneBy('id', $result->test);
-            
-            if($test)
-                $results_data[$result_counter]['test_name'] = $test->title;
-            
-            
-            $results_data[$result_counter]['submission_date'] = $result->submission_date;
-            $results_data[$result_counter]['result_passed'] = $result->result_passed;
-            $results_data[$result_counter]['result_total_correct'] = $result->result_total_correct;
-            $results_data[$result_counter]['result_percentage'] = $result->result_percentage;
-            
-            $result_counter++;
+        if ($results) {
+            foreach($results as $result) {
+                $results_data[$result_counter]['id'] = $result->id;
+                $results_data[$result_counter]['test'] = $result->test;
+                
+                $test = FormModel::findOneBy('id', $result->test);
+                
+                if($test)
+                    $results_data[$result_counter]['test_name'] = $test->title;
+                
+                
+                $results_data[$result_counter]['submission_date'] = $result->submission_date;
+                $results_data[$result_counter]['result_passed'] = $result->result_passed;
+                $results_data[$result_counter]['result_total_correct'] = $result->result_total_correct;
+                $results_data[$result_counter]['result_percentage'] = $result->result_percentage;
+                
+                $result_counter++;
+            }
         }
         
         $this->Template->results_history = $results_data;

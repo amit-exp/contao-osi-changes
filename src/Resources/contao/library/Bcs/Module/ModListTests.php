@@ -51,18 +51,21 @@ class ModListTests extends \Contao\Module
     protected function compile()
     {
         $member = FrontendUser::getInstance();
-        $members_groups = $member->groups;
+        $members_groups = StringUtil::deserialize($member->groups, true);
         
         $test_data = [];
         $test_counter = 0;
         foreach($members_groups as $group) {
             
             $member_group = MemberGroupModel::findBy('id', $group);
-            $assignments = unserialize($member_group->test_assignment);
+            if (!$member_group) {
+                continue;
+            }
+            $assignments = StringUtil::deserialize($member_group->test_assignment, true);
             foreach($assignments as $assignment) {
                 $test = FormModel::findBy('id', $assignment);
 
-                if($test->publish == 1) {
+                if($test && $test->publish == 1) {
                     $test_data[$test_counter]['id'] = $test->id;
                     $test_data[$test_counter]['title'] = $test->title;
                     $test_data[$test_counter]['training_image'] = $test->training_image;
