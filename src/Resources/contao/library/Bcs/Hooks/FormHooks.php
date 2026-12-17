@@ -7,6 +7,7 @@ use Bcs\Model\TestResult;
 use Bcs\Backend\SendFormEmail;
 
 use Contao\Controller;
+use Contao\Email;
 use Contao\Environment;
 use Contao\FilesModel;
 use Contao\FormFieldModel;
@@ -390,56 +391,42 @@ class FormHooks
     	
     	$pdf_content = $dompdf->output();
     	
-    	$to = $emai;
-        $from = '"Occupational Services, Inc." <training@occserv.com>';
-        $subject = "Results from your OSI online training";
-        $filename = "document.pdf";
-        
-        // Create a unique boundary
-        $boundary = md5((string) time());
-        
-        // Headers
-        $headers = "From: $from\r\n";
-        $headers .= "Reply-To: training@occserv.com\r\n"; // Optional: ensures replies go to the right place
-        $headers .= "MIME-Version: 1.0\r\n";
-        $headers .= "Content-Type: multipart/mixed; boundary=\"$boundary\"\r\n";
-        
-        // Message Body
-        $body = "--$boundary\r\n";
-        $body .= "Content-Type: text/html; charset=\"UTF-8\"\r\n";
-        $body .= "Content-Transfer-Encoding: 7bit\r\n\r\n";
-        
-        // Wrap content in HTML tags for better rendering
-        $body .= "<html><body>";
-        $body .= "<p>Hello " . htmlspecialchars((string) ($member['name'] ?? '')) . ",</p>";
-        $body .= "<p>Thank you for taking the following training: " . htmlspecialchars((string) ($test['title'] ?? '')) . ".</p>";
-        
-        if($passed == 'yes') {
-            $body .= "<p>You scored <strong>".$percentage."%</strong> and have passed.</p>";
-            $body .= "<p>Thank you for taking this test and don't hesitate to contact us with any questions.</p>";
-        } else {
-            // The link will now work because the Content-Type is text/html
-            $body .= "<p>Unfortunately you did not pass this training. Please return to the <a href='https://occserv.com/client-portal/my-trainings'>My Trainings page</a> and take this training again.</p>";
+    	if (empty($emai)) {
+            return;
         }
-        
-        $body .= "<p>Sincerely,<br>The Occupational Services Team</p>";
-        $body .= "</body></html>\r\n\r\n";
-        
-        if($passed == 'yes') {
-            // Attachment
-            $body .= "--$boundary\r\n";
-            $body .= "Content-Type: application/octet-stream; name=\"$filename\"\r\n";
-            $body .= "Content-Transfer-Encoding: base64\r\n";
-            $body .= "Content-Disposition: attachment; filename=\"$filename\"\r\n\r\n";
-            $body .= chunk_split(base64_encode($pdf_content)) . "\r\n";
-            $body .= "--$boundary--";
-        }
-        
-        // Send the email
-        if (mail($to, $subject, $body, $headers)) {
-            //echo "Email sent successfully!";
+
+        $htmlBody = "<html><body>";
+        $htmlBody .= "<p>Hello " . htmlspecialchars((string) ($member['name'] ?? '')) . ",</p>";
+        $htmlBody .= "<p>Thank you for taking the following training: " . htmlspecialchars((string) ($test['title'] ?? '')) . ".</p>";
+
+        if ($passed == 'yes') {
+            $htmlBody .= "<p>You scored <strong>" . $percentage . "%</strong> and have passed.</p>";
+            $htmlBody .= "<p>Thank you for taking this test and don't hesitate to contact us with any questions.</p>";
         } else {
-            //echo "Email delivery failed.";
+            $htmlBody .= "<p>Unfortunately you did not pass this training. Please return to the <a href='https://occserv.com/client-portal/my-trainings'>My Trainings page</a> and take this training again.</p>";
+        }
+
+        $htmlBody .= "<p>Sincerely,<br>The Occupational Services Team</p>";
+        $htmlBody .= "</body></html>";
+
+        try {
+            $mail = new Email();
+            $mail->from = 'training@occserv.com';
+            $mail->fromName = 'Occupational Services, Inc.';
+            $mail->replyTo('training@occserv.com');
+            $mail->subject = 'Results from your OSI online training';
+            $mail->html = $htmlBody;
+            $mail->text = trim(strip_tags(str_replace(['</p>', '<br>', '<br/>', '<br />'], "\n", $htmlBody)));
+
+            if ($passed == 'yes') {
+                $mail->attachFileFromString($pdf_content, 'document.pdf', 'application/pdf');
+            }
+
+            $mail->sendTo($emai);
+        } catch (\Throwable $e) {
+            System::getContainer()->get('monolog.logger.contao')->error(
+                'sendCertificateEmail failed for test_result ' . $test_result_id . ': ' . $e->getMessage()
+            );
         }
     	
     	

@@ -72,7 +72,8 @@ class ModTestResults extends \Contao\Module
             // Questions
             $questions = FormFieldModel::findBy(
                 ['pid = ?', 'invisible != ?'], 
-                [$test->id, 1]
+                [$test->id, 1],
+                ['order' => 'sorting ASC']
             );
             
             // Answers
